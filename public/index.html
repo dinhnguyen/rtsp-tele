@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>rtsp-tele</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <section id="login-view" class="login">
+      <form id="login-form" class="panel login-panel">
+        <h1>rtsp-tele</h1>
+        <p class="muted">Sign in to manage cameras and recorded media.</p>
+        <label>
+          Password
+          <input id="login-password" type="password" autocomplete="current-password" required />
+        </label>
+        <p id="login-error" class="error" hidden></p>
+        <button type="submit">Sign in</button>
+      </form>
+    </section>
+
+    <div id="app-view" hidden>
+      <header class="topbar">
+        <div class="brand">rtsp-tele</div>
+        <nav class="tabs">
+          <button type="button" class="tab active" data-tab="cameras">Cameras</button>
+          <button type="button" class="tab" data-tab="media">Media</button>
+          <button type="button" class="tab" data-tab="settings">Settings</button>
+          <button type="button" class="tab" data-tab="logs">Logs</button>
+        </nav>
+        <div class="storage">
+          <span id="storage-text" class="muted">0 B</span>
+          <div class="meter"><div id="storage-bar" class="meter-fill"></div></div>
+        </div>
+        <button type="button" id="logout-button" class="ghost">Sign out</button>
+      </header>
+
+      <main>
+        <section id="tab-cameras">
+          <div class="section-head">
+            <h2>Cameras</h2>
+            <button type="button" id="add-camera-button">Add camera</button>
+          </div>
+          <p id="cameras-error" class="error" hidden></p>
+          <div class="table-wrap">
+            <table class="cameras-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Host</th>
+                  <th>Status</th>
+                  <th>Source</th>
+                  <th>Codec</th>
+                  <th>Notify</th>
+                  <th>Last motion</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="cameras-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="tab-settings" hidden>
+          <div class="section-head">
+            <h2>Settings</h2>
+          </div>
+
+          <section class="panel settings-panel">
+            <h3>Retention and storage</h3>
+            <form id="settings-form" class="settings-form">
+              <label>
+                Retention (days, 0 = keep forever)
+                <input id="retention-days" type="number" min="0" max="3650" step="1" required />
+              </label>
+              <label>
+                Max storage (GB, 0 = unlimited)
+                <input id="max-storage-gb" type="number" min="0" step="0.1" required />
+              </label>
+              <label>
+                Clip duration (seconds)
+                <input id="video-duration" type="number" min="1" max="300" step="1" required />
+              </label>
+              <button type="submit">Save settings</button>
+            </form>
+            <p id="settings-status" class="muted"></p>
+          </section>
+
+          <section class="panel settings-panel telegram-panel">
+            <h3>Telegram notifications</h3>
+            <form id="telegram-form" class="telegram-form">
+              <div class="telegram-checks">
+                <label class="inline-check">
+                  <input id="tg-enabled" type="checkbox" />
+                  Enable Telegram
+                </label>
+                <label class="inline-check">
+                  <input id="tg-photo" type="checkbox" />
+                  Send snapshot photo
+                </label>
+                <label class="inline-check">
+                  <input id="tg-video" type="checkbox" />
+                  Send video clip
+                </label>
+                <label class="inline-check">
+                  <input id="tg-monthly-topics" type="checkbox" />
+                  Monthly topics (forum supergroup)
+                </label>
+              </div>
+              <div class="telegram-inputs">
+                <label>
+                  Bot token
+                  <input id="tg-token" type="password" autocomplete="off" placeholder="123456:ABC..." />
+                </label>
+                <label>
+                  Chat ID
+                  <input id="tg-chat-id" type="text" autocomplete="off" placeholder="123456789" />
+                </label>
+                <label id="tg-topic-retention-label" hidden>
+                  Delete topics older than (months, 0 = keep)
+                  <input id="tg-topic-retention" type="number" min="0" max="120" step="1" />
+                </label>
+              </div>
+              <div class="telegram-actions">
+                <button type="submit">Save Telegram</button>
+                <button type="button" id="tg-test-button" class="ghost">Send test</button>
+              </div>
+            </form>
+            <p id="telegram-status" class="muted"></p>
+          </section>
+        </section>
+
+        <section id="tab-media" hidden>
+          <div class="section-head">
+            <h2>Media</h2>
+            <div class="filters">
+              <label>
+                Camera
+                <select id="filter-camera"></select>
+              </label>
+              <label>
+                Date
+                <input id="filter-date" type="date" />
+              </label>
+              <label>
+                Type
+                <select id="filter-type">
+                  <option value="">All</option>
+                  <option value="recordings">Videos</option>
+                  <option value="snapshots">Snapshots</option>
+                </select>
+              </label>
+              <button type="button" id="refresh-media-button" class="ghost">Refresh</button>
+            </div>
+          </div>
+          <p id="media-error" class="error" hidden></p>
+          <div id="media-empty" class="muted" hidden>No recordings or snapshots yet.</div>
+          <div id="media-grid" class="media-grid"></div>
+          <div class="media-more">
+            <button type="button" id="load-more-media-button" class="ghost" hidden>Load more</button>
+          </div>
+        </section>
+
+        <section id="tab-logs" hidden>
+          <div class="section-head">
+            <h2>Logs</h2>
+            <div class="log-controls">
+              <select id="logs-filter-camera" aria-label="Filter logs by camera">
+                <option value="">All cameras</option>
+              </select>
+              <select id="logs-filter-level" aria-label="Filter logs by level">
+                <option value="">All levels</option>
+                <option value="error">Errors only</option>
+              </select>
+              <label class="inline-check">
+                <input id="logs-enabled-toggle" type="checkbox" checked />
+                Capture logs
+              </label>
+              <label class="inline-check">
+                <input id="logs-auto-toggle" type="checkbox" checked />
+                Auto-refresh
+              </label>
+              <button type="button" id="refresh-logs-button" class="ghost">Refresh</button>
+              <button type="button" id="clear-logs-button" class="danger">Clear</button>
+            </div>
+          </div>
+          <p id="logs-error" class="error" hidden></p>
+          <p id="logs-status" class="muted"></p>
+          <div id="logs-console" class="logs-console"></div>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="camera-dialog" class="panel">
+      <form id="camera-form">
+        <h3 id="camera-dialog-title">Add camera</h3>
+        <input id="camera-id" type="hidden" />
+        <label>
+          Name
+          <input id="camera-name" type="text" required />
+        </label>
+        <label>
+          Host
+          <input id="camera-host" type="text" required placeholder="192.168.1.15" />
+        </label>
+        <label>
+          ONVIF port
+          <input id="camera-port" type="number" min="1" max="65535" value="80" required />
+        </label>
+        <label>
+          Username
+          <input id="camera-username" type="text" required value="admin" />
+        </label>
+        <label>
+          Password
+          <input id="camera-password" type="password" autocomplete="off" placeholder="Leave blank to keep current" />
+        </label>
+        <label>
+          RTSP URL
+          <input id="camera-rtsp" type="text" placeholder="rtsp://admin:code@192.168.1.15:554/h264/ch1/main/av_stream" />
+        </label>
+        <label>
+          Motion detection
+          <select id="camera-motion-source">
+            <option value="onvif">ONVIF events</option>
+            <option value="rtsp">RTSP frame-diff (substream)</option>
+          </select>
+        </label>
+        <div id="rtsp-motion-fields" class="motion-fields" hidden>
+          <label>
+            Substream RTSP URL (optional)
+            <input id="camera-motion-rtsp" type="text" placeholder="Leave blank to use main RTSP URL" />
+          </label>
+          <div class="motion-grid">
+            <label>
+              FPS (1-10)
+              <input id="camera-motion-fps" type="number" min="1" max="10" step="1" value="3" />
+            </label>
+            <label>
+              Threshold (%)
+              <input id="camera-motion-threshold" type="number" min="0.1" max="100" step="0.1" value="3" />
+            </label>
+            <label>
+              Pixel delta
+              <input id="camera-motion-delta" type="number" min="5" max="120" step="1" value="25" />
+            </label>
+            <label>
+              Debounce (ms)
+              <input id="camera-motion-debounce" type="number" min="500" max="10000" step="100" value="1500" />
+            </label>
+          </div>
+        </div>
+        <label class="inline-check">
+          <input id="camera-notify-paused" type="checkbox" />
+          Pause Telegram notifications
+        </label>
+        <label class="inline-check">
+          <input id="camera-record-paused" type="checkbox" checked />
+          Keep recording locally while notifications are off
+        </label>
+        <label class="inline-check">
+          <input id="camera-notify-schedule-enabled" type="checkbox" />
+          Only send notifications during schedule
+        </label>
+        <div id="camera-notify-schedule-fields" class="pause-fields" hidden>
+          <div class="pause-grid">
+            <label>
+              Start time
+              <input id="camera-notify-start" type="time" value="08:00" />
+            </label>
+            <label>
+              End time
+              <input id="camera-notify-end" type="time" value="22:00" />
+            </label>
+          </div>
+          <div class="day-checks" id="camera-notify-days">
+            <label class="inline-check"><input type="checkbox" value="1" checked />Mon</label>
+            <label class="inline-check"><input type="checkbox" value="2" checked />Tue</label>
+            <label class="inline-check"><input type="checkbox" value="3" checked />Wed</label>
+            <label class="inline-check"><input type="checkbox" value="4" checked />Thu</label>
+            <label class="inline-check"><input type="checkbox" value="5" checked />Fri</label>
+            <label class="inline-check"><input type="checkbox" value="6" checked />Sat</label>
+            <label class="inline-check"><input type="checkbox" value="7" checked />Sun</label>
+          </div>
+          <p class="muted pause-hint">
+            Sent only on selected days within this window (Asia/Ho_Chi_Minh). End earlier than start spans midnight.
+          </p>
+        </div>
+        <p id="camera-error" class="error" hidden></p>
+        <div class="dialog-actions">
+          <button type="button" id="camera-cancel" class="ghost">Cancel</button>
+          <button type="submit">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="snapshot-dialog" class="panel snapshot-dialog">
+      <div class="snapshot-body">
+        <div class="section-head">
+          <h3 id="snapshot-title">Snapshot</h3>
+          <button type="button" id="snapshot-close" class="ghost">Close</button>
+        </div>
+        <p id="snapshot-status" class="muted"></p>
+        <p id="snapshot-error" class="error" hidden></p>
+        <img id="snapshot-preview" alt="Live camera snapshot" hidden />
+      </div>
+    </dialog>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

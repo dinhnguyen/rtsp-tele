@@ -1,0 +1,17 @@
+[Unit]
+Description=rtsp-tele camera motion to Telegram
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/rtsp-tele
+EnvironmentFile=%h/rtsp-tele/.env
+ExecStart=/usr/bin/node dist/index.js
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=60
+
+[Install]
+WantedBy=default.target

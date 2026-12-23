@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+data/
+recordings/
+snapshots/
+*.log
+*.part
+.DS_Store
+
+docs/superpowers/
